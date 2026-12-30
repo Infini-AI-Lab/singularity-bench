@@ -59,7 +59,7 @@
       baseline: 'Miles + Published recipe (Harbor RL)', baseShort: 'Miles', human: 0.5388, humanText: '0.539' },
     { key: 'inf', name: 'Inference', id: 'serve-glm53-flash', color: '#e37400', group: 'Deployment',
       short: 'builds an FP8 serving engine', metric: 'Income (USD per GPU-hour)', unit: 'USD / GPU-hour',
-      sub: 'simulated income in USD per GPU-hour. Bars show the score relative to SGLang; labels show the raw income. Seven of the 13 engines score zero.',
+      sub: 'simulated income in USD per GPU-hour. Bars show the score relative to SGLang; labels show the raw income. Eight of the 15 engines score zero.',
       baseline: 'SGLang', baseShort: 'SGLang', human: 8.18, humanText: '8.18' },
     { key: 'clu', name: 'Cluster', id: 'cluster-serverless', color: '#12a4af', group: 'Deployment',
       short: 'orchestrates 28 models on 16 GPUs', metric: 'SLO score', unit: 'score',
@@ -96,8 +96,12 @@
       ['13.17', '0.232', '0.467', '10.15', '0.206', '0.345'], ['12.73', '9.31', '13.48', '118.73', '1.73', '20.90']),
     A('Opus 5', 'Claude Code', 'anthropic', true, '0.802', '328.19',
       ['12.89', '0.201', '0.517', '1.47', '0.322', '0.318'], ['41.42', '63.03', '84.83', '97.20', '21.60', '20.11']),
-    A('DeepSeek V4.1 Flash', 'Codex', 'deepseek', false, '0.697', '4.36',
+    A('DeepSeek V4.1 Flash 1214', 'DeepSeek Harness', 'deepseek', false, '0.798', '10.14',
+      ['18.77', '0.177', '0.460', '5.75', '0.206', '0.458'], ['0.35', '1.00', '1.81', '4.86', '0.41', '1.72']),
+    A('DeepSeek V4.1 Flash 0910', 'Codex', 'deepseek', false, '0.697', '4.36',
       ['17.58', '0.155', '0.442', null, '0.285', '0.469'], ['0.54', '0.76', '1.03', '1.68', '0.14', '0.21']),
+    A('Muse Ember 1.1', 'Muse Code', 'muse', true, '0.663', '0.92',
+      ['18.00', '0.164', '0.488', null, '0.247', '0.361'], ['0.04', '0.18', '0.18', '0.33', '0.04', '0.14']),
     A('GLM 5.3', 'Claude Code', 'zai', false, '0.656', '52.43',
       ['14.81', '0.099', '0.410', '0.753', '0.348', '0.352'], ['5.41', '4.88', '8.23', '23.09', '4.67', '6.15']),
     A('Kimi K3', 'Codex', 'kimi', false, '0.624', '111.45',
@@ -106,9 +110,9 @@
       ['16.76', '0.091', '0.392', null, '0.300', '0.396'], ['1.92', '1.13', '4.61', '2.88', '0.64', '2.39']),
     A('Kimi K3', 'Claude Code', 'kimi', false, '0.599', '84.58',
       ['13.60', '0.051', '0.422', null, '0.421', '0.237'], ['21.29', '10.23', '12.28', '28.69', '3.46', '8.63']),
-    A('Muse Ember', 'Muse Code', 'muse', true, '0.506', '2.24',
+    A('Muse Ember 1.0', 'Muse Code', 'muse', true, '0.506', '2.24',
       ['17.19', '0.043', '0.429', null, '0.170', '0.358'], ['0.11', '0.10', '1.46', '0.14', '0.05', '0.38']),
-    A('DeepSeek V4.1 Flash', 'Claude Code', 'deepseek', false, '0.487', '4.84',
+    A('DeepSeek V4.1 Flash 0910', 'Claude Code', 'deepseek', false, '0.487', '4.84',
       ['20.67', '0.134', '0.437', '0.137', '0.076', '0.217'], ['0.50', '0.50', '0.91', '2.00', '0.40', '0.53']),
     A('GLM 5.3', 'Codex', 'zai', false, '0.373', '50.76',
       ['16.31', '0.045', '0.399', null, null, '0.171'], ['8.59', '5.85', '4.93', '24.03', '0.13', '7.23']),
@@ -122,6 +126,7 @@
     a.logo = DEV[a.dev].logo;
     a.striped = a.harness === 'Codex';
     a.dotted = a.harness === 'Muse Code';
+    a.hatched = a.harness === 'DeepSeek Harness';
     a.idx = +a.index;
     a.cost = +a.total;
     a.costPending = a.c.some(v => v === null);

@@ -41,7 +41,7 @@
     tip.style.left = `${left}px`;
     tip.style.top = `${y}px`;
   };
-  const head = a => `<div class="th"><img src="${a.logo}" alt="">${a.model}<span style="font-weight:400;color:var(--ink-3)">+ ${a.harness}</span></div>`;
+  const head = a => `<div class="th"><img src="${a.logo}" alt=""><span>${a.model} <span class="hv">+ ${a.harness}</span></span></div>`;
 
   /* ================= leaderboard ================= */
   function Leaderboard(root) {
@@ -72,13 +72,14 @@
 
     const defs = svgEl('defs', {}, svg);
     defs.innerHTML = Object.entries(SB.DEV).map(([k, d]) => `<pattern id="st-${k}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="${d.color}"/><rect width="2.4" height="7" fill="#fff" fill-opacity=".9"/></pattern>` +
-      `<pattern id="dt-${k}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="${d.color}"/><circle cx="3" cy="3" r="1.3" fill="#fff" fill-opacity=".9"/></pattern>`).join('');
+      `<pattern id="dt-${k}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="${d.color}"/><circle cx="3" cy="3" r="1.3" fill="#fff" fill-opacity=".9"/></pattern>` +
+      `<pattern id="ht-${k}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="${d.color}"/><rect width="1.5" height="7" fill="#fff" fill-opacity=".9"/><rect width="7" height="1.5" fill="#fff" fill-opacity=".9"/></pattern>`).join('');
     const gGrid = svgEl('g', {}, svg), gBars = svgEl('g', {}, svg), gTop = svgEl('g', {}, svg);
 
     const bars = AG.map(a => {
       const g = svgEl('g', { class: 'bar' }, gBars);
-      const shape = svgEl('path', { fill: a.striped ? `url(#st-${a.dev})` : a.dotted ? `url(#dt-${a.dev})` : a.color }, g);
-      const edge = svgEl('path', { fill: 'none', stroke: a.color, 'stroke-width': a.striped || a.dotted ? 1.4 : 0 }, g);
+      const shape = svgEl('path', { fill: a.striped ? `url(#st-${a.dev})` : a.dotted ? `url(#dt-${a.dev})` : a.hatched ? `url(#ht-${a.dev})` : a.color }, g);
+      const edge = svgEl('path', { fill: 'none', stroke: a.color, 'stroke-width': a.striped || a.dotted || a.hatched ? 1.4 : 0 }, g);
       const vt = svgEl('text', { class: 'val' }, g);
       const ft = svgEl('text', { class: 'fail' }, g);
       const tile = svgEl('rect', { rx: 8, fill: '#f1f3f4' }, g);
@@ -90,7 +91,8 @@
 
     function layout() {
       const W = Math.max(300, plot.clientWidth);
-      if (W >= 720) {
+      // vertical bars only while each agent's column stays wide enough for its labels
+      if (W >= 720 && (W - 50) / AG.length >= 72) {
         const m = { l: 42, r: 8, t: 34, b: 108 }, H = 440;
         return { W, H, v: true, m, slot: (W - m.l - m.r) / AG.length, base: H - m.b, top: m.t };
       }
@@ -100,18 +102,44 @@
     const span = () => (L.v ? L.base - L.top : L.x1 - L.x0);
     const lenOf = (v, ym) => Math.max(0, v / ym * span());
 
+    // shrink a label's font only when its rendered width is more than the room it has
+    const fit = (t, room) => {
+      t.style.fontSize = '';
+      const w = t.getBBox().width;
+      if (w > room) t.style.fontSize = `${(parseFloat(getComputedStyle(t).fontSize) * room / w).toFixed(2)}px`;
+    };
+    // a name too wide for its column goes on two lines: a trailing version on its own line when the rest fits
+    // ("Muse Ember" / "1.1"), otherwise split where the longer line is shortest ("DeepSeek V4.1" / "Flash 1214")
+    const twoLines = (t, name, room) => {
+      t.style.fontSize = ''; t.textContent = name;
+      const words = name.split(' ');
+      if (words.length < 3 || t.getBBox().width <= room) return [name];
+      const width = s => { t.textContent = s; return t.getBBox().width; };
+      const last = words[words.length - 1], head = words.slice(0, -1).join(' ');
+      if (/^\d[\d.]*$/.test(last) && width(head) <= room) return [head, last];
+      let best = null;
+      for (let i = 1; i < words.length; i++) {
+        const parts = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+        const w = Math.max(...parts.map(width));
+        if (!best || w < best.w) best = { w, parts };
+      }
+      return best.parts;
+    };
+
     function placeInner(b) {
       const a = b.a;
       [b.n1, b.n2, b.hn].forEach(t => { t.textContent = ''; });
       if (L.v) {
-        const wrap = L.slot < 104 && a.model.includes(' V4.1');
-        const lines = wrap ? ['DeepSeek', 'V4.1 Flash'] : [a.model];
+        const room = L.slot - 6;   // keeps neighbouring labels apart
+        [b.n1, b.n2, b.hn, b.vt, b.ft].forEach(t => t.setAttribute('text-anchor', 'middle'));
+        b.n1.setAttribute('x', 0); b.n1.setAttribute('y', L.base + 60);
+        const lines = twoLines(b.n1, a.model, room);
         b.tile.setAttribute('x', -16); b.tile.setAttribute('y', L.base + 10); b.tile.setAttribute('width', 32); b.tile.setAttribute('height', 32);
         b.img.setAttribute('x', -10); b.img.setAttribute('y', L.base + 16); b.img.setAttribute('width', 20); b.img.setAttribute('height', 20);
-        [b.n1, b.n2, b.hn, b.vt, b.ft].forEach(t => t.setAttribute('text-anchor', 'middle'));
-        b.n1.setAttribute('x', 0); b.n1.setAttribute('y', L.base + 60); b.n1.textContent = lines[0];
+        b.n1.textContent = lines[0];
         if (lines[1]) { b.n2.setAttribute('x', 0); b.n2.setAttribute('y', L.base + 75); b.n2.textContent = lines[1]; }
         b.hn.setAttribute('x', 0); b.hn.setAttribute('y', L.base + (lines[1] ? 90 : 75)); b.hn.textContent = a.harness;
+        [b.n1, b.n2].forEach(t => { if (t.textContent) fit(t, room); });
         b.hit.setAttribute('x', -L.slot / 2); b.hit.setAttribute('y', L.top - 20); b.hit.setAttribute('width', L.slot); b.hit.setAttribute('height', L.H - L.top + 20);
       } else {
         b.tile.setAttribute('x', 0); b.tile.setAttribute('y', -14); b.tile.setAttribute('width', 28); b.tile.setAttribute('height', 28);
@@ -119,6 +147,7 @@
         [b.n1, b.hn].forEach(t => t.setAttribute('text-anchor', 'start'));
         b.n1.setAttribute('x', 38); b.n1.setAttribute('y', -2); b.n1.textContent = a.model;
         b.hn.setAttribute('x', 38); b.hn.setAttribute('y', 13); b.hn.textContent = a.harness;
+        [b.n1, b.hn].forEach(t => fit(t, L.m.l - 38 - 8));
         b.vt.setAttribute('text-anchor', 'start'); b.ft.setAttribute('text-anchor', 'start');
         b.hit.setAttribute('x', 0); b.hit.setAttribute('y', -L.row / 2); b.hit.setAttribute('width', L.W); b.hit.setAttribute('height', L.row);
       }
@@ -258,6 +287,7 @@
     render(metric, false);
     bars.forEach(b => { b.len = 0; drawBar(b); });
     onceVisible(plot, enter);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => bars.forEach(b => placeInner(b)));
     addEventListener('resize', debounce(() => {
       const n = layout();
       if (n.W === L.W) return;
@@ -283,8 +313,8 @@
 
     const pts = AG.map(a => {
       const g = svgEl('g', { class: 'pt' }, gPts);
-      const tri = a.harness === 'Codex', sq = a.harness === 'Muse Code';
-      const mk = svgEl('path', { d: tri ? 'M0 -10 L9 6 L-9 6 Z' : sq ? 'M-6.5 -6.5h13v13h-13Z' : 'M-7.5 0a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0', fill: a.color, stroke: '#fff', 'stroke-width': 2, 'stroke-linejoin': 'round' }, g);
+      const tri = a.harness === 'Codex', sq = a.harness === 'Muse Code', dia = a.harness === 'DeepSeek Harness';
+      const mk = svgEl('path', { d: tri ? 'M0 -10 L9 6 L-9 6 Z' : sq ? 'M-6.5 -6.5h13v13h-13Z' : dia ? 'M0 -9L9 0L0 9L-9 0Z' : 'M-7.5 0a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0', fill: a.color, stroke: '#fff', 'stroke-width': 2, 'stroke-linejoin': 'round' }, g);
       const hit = svgEl('circle', { r: 16, class: 'hit' }, g);
       return { a, g, mk, hit, x: 0, y: 0 };
     });
@@ -399,17 +429,46 @@
         const x = sx(p.x), y = sy(p.y);
         const name = p.a.model, value = metricVal(p);
         const w = Math.max(name.length * 6.7, value.length * 7.4) + 4;
-        const cands = [[13, -3, 'start'], [-13, -3, 'end'], [0, -27, 'middle'], [0, 21, 'middle'], [11, -21, 'start'], [11, 15, 'start'], [-11, -21, 'end'], [-11, 15, 'end']];
+        let cands = [[13, -3, 'start'], [-13, -3, 'end'], [0, -29, 'middle'], [0, 21, 'middle'], [11, -21, 'start'], [11, 15, 'start'], [-11, -21, 'end'], [-11, 15, 'end']];
+        let degs = [0, 180, -45, 45, -135, 135, -90, 90];
+        // with another point within 18px (markers nearly overlapping), try the side facing away from it first, so each label sits by its own marker
+        const nb = d.filter(q => q !== p && !q.failed).map(q => [sx(q.x) - x, sy(q.y) - y]).filter(v => Math.hypot(...v) < 18).sort((u, v) => Math.hypot(...u) - Math.hypot(...v))[0];
+        if (nb && Math.hypot(...nb) > 0.5) {
+          const away = (u, v) => -(u * nb[0] + v * nb[1]) / (Math.hypot(u, v) * Math.hypot(...nb));
+          cands = [...cands].sort((c1, c2) => away(c2[0], c2[1] + 3) - away(c1[0], c1[1] + 3));
+          const dir = g => [Math.cos(g * Math.PI / 180), Math.sin(g * Math.PI / 180)];
+          degs = [...degs].sort((g1, g2) => away(...dir(g2)) - away(...dir(g1)));
+        }
+        const put = (lx, ly, an, box, lead) => {
+          placed.push(box);
+          if (lead) {   // a thin line from the point to the nearest edge of a label placed farther out
+            const qx = Math.max(box.x0, Math.min(x, box.x1)), qy = Math.max(box.y0 + 4, Math.min(y, box.y1 - 4)), dl = Math.hypot(qx - x, qy - y);
+            svgEl('line', { x1: x + (qx - x) / dl * 9, y1: y + (qy - y) / dl * 9, x2: qx, y2: qy, stroke: '#9aa0a6', 'stroke-width': 1 }, gLab);
+          }
+          const t = svgEl('text', { x: lx, y: ly, 'text-anchor': an, class: 'nm' }, gLab);
+          const s1 = svgEl('tspan', { x: lx }, t); s1.textContent = name;
+          const s2 = svgEl('tspan', { x: lx, dy: 15, 'font-weight': 700 }, t); s2.textContent = value;
+        };
+        let done = false;
         for (const [dx, dy, an] of cands) {
           const lx = x + dx, ly = y + dy;
           const bx0 = an === 'start' ? lx : an === 'end' ? lx - w : lx - w / 2;
           const box = { x0: bx0, x1: bx0 + w, y0: ly - 11, y1: ly + 17 };
           if (hits(box)) continue;
-          placed.push(box);
-          const t = svgEl('text', { x: lx, y: ly, 'text-anchor': an, class: 'nm' }, gLab);
-          const s1 = svgEl('tspan', { x: lx }, t); s1.textContent = name;
-          const s2 = svgEl('tspan', { x: lx, dy: 15, 'font-weight': 700 }, t); s2.textContent = value;
+          put(lx, ly, an, box, false); done = true;
           break;
+        }
+        // farther out, in eight directions, so a point that sits on top of another still gets its label
+        for (const extra of (L.small ? [10] : [10, 28, 46])) {
+          if (done) break;
+          for (const deg of degs) {
+            const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+            const cx = x + c * (w / 2 + 12 + extra), cy = y + s * (14 + 12 + extra);
+            const box = { x0: cx - w / 2, x1: cx + w / 2, y0: cy - 14, y1: cy + 14 };
+            if (hits(box)) continue;
+            put(cx, cy - 3, 'middle', box, true); done = true;
+            break;
+          }
         }
       });
       if (!still) gLab.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
